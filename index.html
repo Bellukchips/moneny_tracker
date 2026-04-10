@@ -330,13 +330,11 @@
     }
 
     .sc-val {
-      font-size: 16px;
+      font-size: clamp(11px, 2.5vw, 16px);
       font-weight: 700;
       font-family: 'DM Mono', monospace;
       letter-spacing: -.5px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      word-break: break-all;
     }
 
     .sc-sub {
@@ -1587,10 +1585,22 @@
     document.getElementById('rpt-sub').textContent = MN[S.m-1]+' '+S.y;
     const rpt = await gs('getMonthlyReport', S.m, S.y);
     if (!rpt||rpt.error) return;
-    document.getElementById('rpt-cards').innerHTML = `
-      <div class="col-4"><div class="sc inc card"><div class="card-body p-3"><div class="sc-lbl text-muted">Pemasukan</div><div class="sc-val mono" style="font-size:14px;color:var(--ft-green)">${fc(rpt.totalPemasukan)}</div></div></div></div>
-      <div class="col-4"><div class="sc exp card"><div class="card-body p-3"><div class="sc-lbl text-muted">Pengeluaran</div><div class="sc-val mono" style="font-size:14px;color:var(--ft-red)">${fc(rpt.totalPengeluaran)}</div></div></div></div>
-      <div class="col-4"><div class="sc bal card"><div class="card-body p-3"><div class="sc-lbl text-muted">Selisih</div><div class="sc-val mono" style="font-size:14px;color:${rpt.saldo>=0?'var(--ft-green)':'var(--ft-red)'}">${fc(rpt.saldo)}</div></div></div></div>`;
+   document.getElementById('rpt-cards').innerHTML = `
+      <div class="col-6 col-md-4"><div class="sc inc card"><div class="card-body p-3">
+        <div class="sc-ico" style="background:var(--ft-gbg);color:var(--ft-green)"><i class="fa fa-arrow-down"></i></div>
+        <div class="sc-lbl text-muted">Pemasukan</div>
+        <div class="sc-val mono" style="color:var(--ft-green)">${fc(rpt.totalPemasukan)}</div>
+      </div></div></div>
+      <div class="col-6 col-md-4"><div class="sc exp card"><div class="card-body p-3">
+        <div class="sc-ico" style="background:var(--ft-rbg);color:var(--ft-red)"><i class="fa fa-arrow-up"></i></div>
+        <div class="sc-lbl text-muted">Pengeluaran</div>
+        <div class="sc-val mono" style="color:var(--ft-red)">${fc(rpt.totalPengeluaran)}</div>
+      </div></div></div>
+      <div class="col-6 col-md-4"><div class="sc bal card"><div class="card-body p-3">
+        <div class="sc-ico" style="background:var(--ft-aglow);color:var(--ft-accent)"><i class="fa fa-scale-balanced"></i></div>
+        <div class="sc-lbl text-muted">Selisih</div>
+        <div class="sc-val mono" style="color:${rpt.saldo>=0?'var(--ft-green)':'var(--ft-red)'}">${fc(rpt.saldo)}</div>
+      </div></div></div>`;
     const catE = Object.entries(rpt.byKategori||{}).map(([n,v])=>({n,v:v.pengeluaran||0})).filter(e=>e.v>0).sort((a,b)=>b.v-a.v);
     const mxC = Math.max(...catE.map(e=>e.v),1);
     document.getElementById('rpt-cats').innerHTML = catE.length ? catE.map(e=>`<div class="br"><div class="bl text-muted">${esc(e.n)}</div><div class="bt"><div class="bf" style="width:${e.v/mxC*100}%;background:var(--ft-red)"></div></div><div class="bv text-muted">${fc(e.v)}</div></div>`).join('') : '<div class="text-muted text-center py-2"><small>Tidak ada data</small></div>';
