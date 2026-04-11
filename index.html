@@ -577,10 +577,10 @@
       top: calc(100% + 4px);
       left: 0;
       right: 0;
-      z-index: 500;
+      z-index: 9999;
       border-radius: 8px;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, .35);
-      max-height: 160px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, .5);
+      max-height: 200px;
       overflow-y: auto;
     }
 
@@ -1634,8 +1634,28 @@
 
   /* MODAL HELPERS */
   function showM(html) { document.getElementById('min').innerHTML = html; _bsModal.show(); }
-  function closeM() { _bsModal.hide(); }
-
+  function closeM() {
+    document.querySelectorAll('.msdd-portal').forEach(d => d.remove());
+    document.querySelectorAll('.ms').forEach(m => m._msOpen = false);
+    _bsModal.hide();
+  }
+    document.addEventListener('DOMContentLoaded', () => {
+    const modalEl = document.getElementById('appModal');
+    _bsModal = new bootstrap.Modal(modalEl, { backdrop: true });
+    
+    // Bersihkan portal saat modal ditutup dengan cara apapun
+    modalEl.addEventListener('hide.bs.modal', () => {
+      document.querySelectorAll('.msdd-portal').forEach(d => d.remove());
+      document.querySelectorAll('.ms').forEach(m => m._msOpen = false);
+    });
+    
+    updMlbl();
+    document.querySelectorAll('.nav-item-ft').forEach(el => el.addEventListener('click', () => {
+      nav(el.dataset.page);
+      closeSidebar();
+    }));
+    loadBase().then(() => renderPage());
+  });
   /* TX MODAL */
   function openTxModal(d={}) {
     const t = d.tipe || 'pengeluaran';
@@ -1830,48 +1850,131 @@
     </div>`);
   }
 
-  function renderMs(type) {
-    const sel = S.ms[type];
-    const items = type==='wal'?S.wallets:S.cats.filter(c=>c.tipe==='pengeluaran');
-    const wrap = document.getElementById('ms-'+type);
-    const dd = document.getElementById('msdd-'+type);
-    const ph = document.getElementById('msph-'+type);
-    if (!wrap||!dd) return;
-    wrap.querySelectorAll('.msc').forEach(c=>c.remove());
-    sel.forEach(id=>{
-      const item = items.find(x=>x.id===id); if(!item) return;
-      const ch = document.createElement('div'); ch.className='msc badge bg-secondary text-light';
-      ch.innerHTML = type==='wal'?`<i class="fa fa-wallet" style="font-size:9px"></i>${esc(item.nama)}<button onclick="rmMs('${type}','${id}',event)">✕</button>`:`${esc(item.nama)}<button onclick="rmMs('${type}','${id}',event)">✕</button>`;
-      wrap.insertBefore(ch,ph);
-    });
-    if (ph) ph.style.display = sel.length?'none':'';
-    dd.innerHTML = type==='wal'
-      ? items.map(w=>`<div class="mso ${sel.includes(w.id)?'sel':''}" onclick="toggleMs('wal','${w.id}',event)"><i class="fa ${sel.includes(w.id)?'fa-square-check':'fa-square'}" style="font-size:12px"></i><span class="flex-grow-1">${esc(w.nama)}</span><span style="color:${w.saldo>=0?'var(--ft-green)':'var(--ft-red)'}">${fc(w.saldo)}</span></div>`).join('')
-      : items.map(c=>`<div class="mso ${sel.includes(c.id)?'sel':''}" onclick="toggleMs('kat','${c.id}',event)"><i class="fa ${sel.includes(c.id)?'fa-square-check':'fa-square'}" style="font-size:12px"></i>${esc(c.nama)}</div>`).join('');
+ function renderMs(type) {
+  const sel   = S.ms[type];
+  const items = type === 'wal'
+    ? S.wallets
+    : S.cats.filter(c => c.tipe === 'pengeluaran');
+  const wrap = document.getElementById('ms-' + type);
+  const dd   = document.getElementById('msdd-' + type);
+  const ph   = document.getElementById('msph-' + type);
+  if (!wrap) return;
+
+  // Render chips
+  wrap.querySelectorAll('.msc').forEach(c => c.remove());
+  sel.forEach(id => {
+    const item = items.find(x => x.id === id);
+    if (!item) return;
+    const ch = document.createElement('div');
+    ch.className = 'msc badge bg-secondary text-light';
+    ch.innerHTML = type === 'wal'
+      ? `<i class="fa fa-wallet" style="font-size:9px"></i>${esc(item.nama)}<button onclick="rmMs('${type}','${id}',event)">✕</button>`
+      : `${esc(item.nama)}<button onclick="rmMs('${type}','${id}',event)">✕</button>`;
+    wrap.insertBefore(ch, ph);
+  });
+  if (ph) ph.style.display = sel.length ? 'none' : '';
+
+  // Build dropdown HTML
+  const ddHtml = items.map(item => {
+    const isSel = sel.includes(item.id);
+    return `<div class="mso ${isSel ? 'sel' : ''}"
+                 onclick="toggleMs('${type}','${item.id}',event)"
+                 style="display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;font-size:12px;border-bottom:1px solid rgba(128,128,128,.08)">
+      <span style="width:8px;height:8px;border-radius:50%;background:${item.warna||'#888'};display:inline-block;flex-shrink:0"></span>
+      <span style="flex:1">${esc(item.nama)}</span>
+      <span style="width:16px;height:16px;border-radius:4px;border:1.5px solid ${isSel?'var(--ft-accent)':'rgba(128,128,128,.4)'};background:${isSel?'var(--ft-accent)':'transparent'};display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        ${isSel?'<i class="fa fa-check" style="font-size:8px;color:#111"></i>':''}
+      </span>
+    </div>`;
+  }).join('');
+
+  if (dd) dd.innerHTML = ddHtml;
+
+  // Update portal kalau sedang terbuka
+  const portal = document.querySelector(`.msdd-portal[data-ms-type="${type}"]`);
+  if (portal) portal.innerHTML = ddHtml;
   }
   function tgMs(type, e) {
     e.stopPropagation();
-    const dd = document.getElementById('msdd-'+type);
-    const open = dd.style.display==='block';
-    document.querySelectorAll('.msdd').forEach(d=>{d.style.display='none';});
-    if (!open) { renderMs(type); dd.style.display='block'; }
+    
+    // Hapus dropdown lama yang ada di body
+    document.querySelectorAll('.msdd-portal').forEach(d => d.remove());
+    
+    const wrap = document.getElementById('ms-' + type);
+    const isOpen = wrap._msOpen;
+    
+    // Tutup semua
+    document.querySelectorAll('.ms').forEach(m => m._msOpen = false);
+    
+    if (isOpen) return;
+    
+    wrap._msOpen = true;
+    renderMs(type);
+    
+    // Buat dropdown portal di body
+    const dd = document.getElementById('msdd-' + type);
+    if (!dd || !dd.innerHTML) { renderMs(type); }
+    
+    const portal = document.createElement('div');
+    portal.className = 'msdd-portal border bg-body rounded-3';
+    portal.style.cssText = `
+      position: fixed;
+      z-index: 99999;
+      box-shadow: 0 8px 32px rgba(0,0,0,.5);
+      max-height: 200px;
+      overflow-y: auto;
+      min-width: 200px;
+    `;
+    portal.innerHTML = dd.innerHTML;
+    portal.dataset.msType = type;
+    
+    // Posisi sesuai wrap
+    const rect = wrap.getBoundingClientRect();
+    portal.style.top  = (rect.bottom + 4) + 'px';
+    portal.style.left  = rect.left + 'px';
+    portal.style.width = rect.width + 'px';
+    
+    // Redirect klik ke fungsi toggle
+    portal.querySelectorAll('.mso, [onclick]').forEach(el => {
+      const origOnclick = el.getAttribute('onclick');
+      if (origOnclick) {
+        el.setAttribute('onclick', origOnclick);
+      }
+    });
+    
+    document.body.appendChild(portal);
   }
   function toggleMs(type, id, e) {
     e.stopPropagation();
-    const arr=S.ms[type]; const i=arr.indexOf(id);
-    if(i>=0)arr.splice(i,1);else arr.push(id);
+    const arr = S.ms[type];
+    const i   = arr.indexOf(id);
+    if (i >= 0) arr.splice(i, 1); else arr.push(id);
     renderMs(type);
-    const dd=document.getElementById('msdd-'+type);
-    if(dd) dd.style.display='block';
+    // Reopen portal dengan konten baru
+    const wrap = document.getElementById('ms-' + type);
+    const rect = wrap.getBoundingClientRect();
+    const portal = document.querySelector(`.msdd-portal[data-ms-type="${type}"]`);
+    if (portal) {
+      const dd = document.getElementById('msdd-' + type);
+      portal.innerHTML = dd ? dd.innerHTML : '';
+      portal.style.top  = (rect.bottom + 4) + 'px';
+      portal.style.left  = rect.left + 'px';
+      portal.style.width = rect.width + 'px';
+    }
   }
+
   function rmMs(type, id, e) {
     e.stopPropagation();
-    const arr=S.ms[type]; const i=arr.indexOf(id);
-    if(i>=0)arr.splice(i,1);
+    const arr = S.ms[type];
+    const i   = arr.indexOf(id);
+    if (i >= 0) arr.splice(i, 1);
     renderMs(type);
   }
-  document.addEventListener('click',()=>{ document.querySelectorAll('.msdd').forEach(d=>{d.style.display='none';}); });
-
+  document.addEventListener('click', () => {
+    document.querySelectorAll('.msdd-portal').forEach(d => d.remove());
+    document.querySelectorAll('.ms').forEach(m => m._msOpen = false);
+    document.querySelectorAll('.msdd').forEach(d => { d.style.display = 'none'; });
+  });
   async function saveBudget() {
     const nam = document.getElementById('bnam').value.trim();
     const tot = parseFloat(document.getElementById('btot').value);
