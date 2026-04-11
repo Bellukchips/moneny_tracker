@@ -1882,8 +1882,8 @@
                  style="display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;font-size:12px;border-bottom:1px solid rgba(128,128,128,.08)">
       <span style="width:8px;height:8px;border-radius:50%;background:${item.warna||'#888'};display:inline-block;flex-shrink:0"></span>
       <span style="flex:1">${esc(item.nama)}</span>
-      <span style="width:16px;height:16px;border-radius:4px;border:1.5px solid ${isSel?'var(--ft-accent)':'rgba(128,128,128,.4)'};background:${isSel?'var(--ft-accent)':'transparent'};display:flex;align-items:center;justify-content:center;flex-shrink:0">
-        ${isSel?'<i class="fa fa-check" style="font-size:8px;color:#111"></i>':''}
+      <span style="width:16px;height:16px;border-radius:4px;border:1.5px solid ${isSel?'var(--ft-accent)':'rgba(128,128,128,.4)'};background:${isSel?'#4287f5':'transparent'};display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        ${isSel?'<i class="fa fa-check" style="font-size:8px;color:#fff"></i>':''}
       </span>
     </div>`;
   }).join('');
@@ -1895,54 +1895,54 @@
   if (portal) portal.innerHTML = ddHtml;
   }
   function tgMs(type, e) {
-    e.stopPropagation();
-    
-    // Hapus dropdown lama yang ada di body
-    document.querySelectorAll('.msdd-portal').forEach(d => d.remove());
-    
-    const wrap = document.getElementById('ms-' + type);
-    const isOpen = wrap._msOpen;
-    
-    // Tutup semua
-    document.querySelectorAll('.ms').forEach(m => m._msOpen = false);
-    
-    if (isOpen) return;
-    
-    wrap._msOpen = true;
-    renderMs(type);
-    
-    // Buat dropdown portal di body
-    const dd = document.getElementById('msdd-' + type);
-    if (!dd || !dd.innerHTML) { renderMs(type); }
-    
-    const portal = document.createElement('div');
-    portal.className = 'msdd-portal border bg-body rounded-3';
-    portal.style.cssText = `
-      position: fixed;
-      z-index: 99999;
-      box-shadow: 0 8px 32px rgba(0,0,0,.5);
-      max-height: 200px;
-      overflow-y: auto;
-      min-width: 200px;
-    `;
-    portal.innerHTML = dd.innerHTML;
-    portal.dataset.msType = type;
-    
-    // Posisi sesuai wrap
-    const rect = wrap.getBoundingClientRect();
-    portal.style.top  = (rect.bottom + 4) + 'px';
-    portal.style.left  = rect.left + 'px';
-    portal.style.width = rect.width + 'px';
-    
-    // Redirect klik ke fungsi toggle
-    portal.querySelectorAll('.mso, [onclick]').forEach(el => {
-      const origOnclick = el.getAttribute('onclick');
-      if (origOnclick) {
-        el.setAttribute('onclick', origOnclick);
-      }
-    });
-    
-    document.body.appendChild(portal);
+  e.stopPropagation();
+  
+  document.querySelectorAll('.msdd-portal').forEach(d => d.remove());
+  document.querySelectorAll('.ms').forEach(m => m._msOpen = false);
+  
+  const wrap = document.getElementById('ms-' + type);
+  const isOpen = wrap._msOpen;
+  if (isOpen) return;
+  
+  wrap._msOpen = true;
+  renderMs(type);
+  
+  const dd = document.getElementById('msdd-' + type);
+  const portal = document.createElement('div');
+  portal.className = 'msdd-portal border bg-body rounded-3';
+  portal.dataset.msType = type;
+  portal.style.cssText = `
+    position: fixed;
+    z-index: 99999;
+    box-shadow: 0 8px 32px rgba(0,0,0,.5);
+    overflow-y: auto;
+    min-width: 200px;
+    padding-bottom: 100px;
+  `;
+  portal.innerHTML = dd ? dd.innerHTML : '';
+  document.body.appendChild(portal);
+  
+  // Hitung posisi setelah append agar bisa ukur tinggi portal
+  const rect      = wrap.getBoundingClientRect();
+  const vpHeight  = window.innerHeight;
+  const maxH      = 220;
+  const spaceDown = vpHeight - rect.bottom - 8;
+  const spaceUp   = rect.top - 8;
+  
+  portal.style.width = rect.width + 'px';
+  portal.style.left  = rect.left + 'px';
+  
+  if (spaceDown >= 120) {
+    // Cukup ruang di bawah
+    portal.style.top       = (rect.bottom + 4) + 'px';
+    portal.style.maxHeight = Math.min(maxH, spaceDown) + 'px';
+    portal.style.bottom    = 'auto';
+  } else {
+    // Flip ke atas
+    portal.style.bottom    = (vpHeight - rect.top + 4) + 'px';
+    portal.style.top       = 'auto';
+    portal.style.maxHeight = Math.min(maxH, spaceUp) + 'px';
+  }
   }
   function toggleMs(type, id, e) {
     e.stopPropagation();
