@@ -127,11 +127,11 @@ function initializeSheets() {
     // Migrasi: jika kolom 'Total Budget Base' belum ada tapi 'Total Budget' ada,
     // isi 'Total Budget Base' dengan nilai 'Total Budget' yang ada sekarang
     var hdrs = budgetSheet.getRange(1, 1, 1, budgetSheet.getLastColumn()).getValues()[0];
-    var hasTBB = hdrs.some(function(h){ return String(h).trim() === 'Total Budget Base'; });
+    var hasTBB = hdrs.some(function (h) { return String(h).trim() === 'Total Budget Base'; });
     if (!hasTBB) {
       var allData = budgetSheet.getDataRange().getValues();
-      var tbIdx  = hdrs.map(function(h){ return String(h).trim(); }).indexOf('Total Budget');
-      var tbbIdx = hdrs.map(function(h){ return String(h).trim(); }).indexOf('Total Budget Base');
+      var tbIdx = hdrs.map(function (h) { return String(h).trim(); }).indexOf('Total Budget');
+      var tbbIdx = hdrs.map(function (h) { return String(h).trim(); }).indexOf('Total Budget Base');
       if (tbIdx >= 0 && tbbIdx >= 0) {
         for (var i = 1; i < allData.length; i++) {
           if (!allData[i][tbbIdx]) {
@@ -445,8 +445,8 @@ function getBudgets() {
     var transactions = getTransactionsRaw();
 
     return budgets.map(function (b) {
-      var bulan    = Number(b['Bulan']);
-      var tahun    = Number(b['Tahun']);
+      var bulan = Number(b['Bulan']);
+      var tahun = Number(b['Tahun']);
       var budgetId = String(b['ID']).trim();
 
       // Ambil base budget — coba kolom 'Total Budget Base' dulu, fallback ke 'Total Budget'
@@ -459,7 +459,7 @@ function getBudgets() {
         ? String(b['Wallet IDs']).split(',').map(function (x) { return x.trim(); }).filter(Boolean)
         : [];
 
-      var terpakai          = 0;  // total pengeluaran yang memotong budget
+      var terpakai = 0;  // total pengeluaran yang memotong budget
       var totalTransferMasuk = 0; // total dana masuk via transfer
 
       transactions.forEach(function (tx) {
@@ -472,8 +472,8 @@ function getBudgets() {
         if (tx['Tipe'] === 'pengeluaran') {
           // Pengeluaran hanya dihitung untuk periode budget
           if (d.getMonth() + 1 !== bulan || d.getFullYear() !== tahun) return;
-          var matchKat    = kategoriIds.length === 0 || kategoriIds.indexOf(String(tx['Kategori']).trim()) !== -1;
-          var matchWallet = walletIds.length === 0   || walletIds.indexOf(String(tx['Wallet']).trim()) !== -1;
+          var matchKat = kategoriIds.length === 0 || kategoriIds.indexOf(String(tx['Kategori']).trim()) !== -1;
+          var matchWallet = walletIds.length === 0 || walletIds.indexOf(String(tx['Wallet']).trim()) !== -1;
           if (matchKat && matchWallet) terpakai += jumlah;
         }
 
@@ -489,23 +489,23 @@ function getBudgets() {
 
       // totalBudget = anggaran awal + semua dana masuk via transfer
       var totalBudget = totalBudgetBase + totalTransferMasuk;
-      var sisa        = totalBudget - terpakai;
-      var persentase  = totalBudget > 0 ? Math.min(100, Math.round(terpakai / totalBudget * 100)) : 0;
+      var sisa = totalBudget - terpakai;
+      var persentase = totalBudget > 0 ? Math.min(100, Math.round(terpakai / totalBudget * 100)) : 0;
 
       return {
-        id:                  budgetId,
-        nama:                b['Nama'],
-        periode:             b['Periode'] || 'bulanan',
-        bulan:               bulan,
-        tahun:               tahun,
-        totalBudgetBase:     totalBudgetBase,    // anggaran awal (tetap)
-        totalBudget:         totalBudget,         // anggaran total termasuk transfer masuk
-        totalTransferMasuk:  totalTransferMasuk,  // berapa yang sudah masuk via transfer
-        terpakai:            terpakai,
-        sisa:                sisa,
-        persentase:          persentase,
-        kategoriIds:         kategoriIds,
-        walletIds:           walletIds
+        id: budgetId,
+        nama: b['Nama'],
+        periode: b['Periode'] || 'bulanan',
+        bulan: bulan,
+        tahun: tahun,
+        totalBudgetBase: totalBudgetBase,    // anggaran awal (tetap)
+        totalBudget: totalBudget,         // anggaran total termasuk transfer masuk
+        totalTransferMasuk: totalTransferMasuk,  // berapa yang sudah masuk via transfer
+        terpakai: terpakai,
+        sisa: sisa,
+        persentase: persentase,
+        kategoriIds: kategoriIds,
+        walletIds: walletIds
       };
     });
   } catch (e) { return { error: e.message }; }
@@ -513,55 +513,74 @@ function getBudgets() {
 
 function addBudget(data) {
   try {
+    var sheet = getSheet(SHEET_NAMES.BUDGETS);
+    var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn())
+                       .getValues()[0]
+                       .map(function(h){ return String(h).trim(); });
+    
+    var base = Number(data.totalBudget) || Number(data.totalBudgetBase) || 0;
     var id   = generateId();
-    var base = Number(data.totalBudgetBase) || Number(data.totalBudget) || 0;
-    getSheet(SHEET_NAMES.BUDGETS).appendRow([
-      id,
-      data.nama,
-      data.periode || 'bulanan',
-      Number(data.bulan),
-      Number(data.tahun),
-      base,            // Total Budget Base
-      base,            // Total Budget (awalnya sama dengan Base, akan dihitung dinamis via getBudgets)
-      (data.kategoriIds || []).join(','),
-      (data.walletIds || []).join(','),
-      true,
-      new Date()
-    ]);
+    
+    // Buat row kosong sebanyak jumlah kolom yang ada
+    var newRow = new Array(headers.length).fill('');
+    
+    function setCol(name, val) {
+      var idx = headers.indexOf(name);
+      if (idx >= 0) newRow[idx] = val;
+    }
+    
+    setCol('ID',                id);
+    setCol('Nama',              data.nama);
+    setCol('Periode',           data.periode || 'bulanan');
+    setCol('Bulan',             Number(data.bulan));
+    setCol('Tahun',             Number(data.tahun));
+    setCol('Total Budget',      base);
+    setCol('Total Budget Base', base); // hanya ditulis kalau kolomnya ada
+    setCol('Kategori IDs',      (data.kategoriIds || []).join(','));
+    setCol('Wallet IDs',        (data.walletIds   || []).join(','));
+    setCol('Aktif',             true);
+    setCol('Created At',        new Date());
+    
+    sheet.appendRow(newRow);
     return { success: true, id: id };
-  } catch (e) { return { error: e.message }; }
+  } catch(e) { return { error: e.message }; }
 }
-
 function updateBudget(data) {
   try {
-    var sheet = getSheet(SHEET_NAMES.BUDGETS);
-    var values = sheet.getDataRange().getValues();
-    var headers = values[0].map(function (h) { return String(h).trim(); });
+    var sheet   = getSheet(SHEET_NAMES.BUDGETS);
+    var values  = sheet.getDataRange().getValues();
+    var headers = values[0].map(function(h){ return String(h).trim(); });
+    
     function col(name) {
       var idx = headers.indexOf(name);
-      return idx === -1 ? null : idx + 1;
+      return idx === -1 ? null : idx + 1; // 1-based
     }
+    
+    var base = Number(data.totalBudget) || 0;
+    
     for (var i = 1; i < values.length; i++) {
-      if (String(values[i][0]).trim() === String(data.id).trim()) {
-        var base = Number(data.totalBudgetBase) || Number(data.totalBudget) || 0;
-        sheet.getRange(i + 1, col('Nama')).setValue(data.nama);
-        sheet.getRange(i + 1, col('Periode')).setValue(data.periode || 'bulanan');
-        sheet.getRange(i + 1, col('Bulan')).setValue(Number(data.bulan));
-        sheet.getRange(i + 1, col('Tahun')).setValue(Number(data.tahun));
-        // Update Base Budget
-        var tbbCol = col('Total Budget Base');
-        if (tbbCol) sheet.getRange(i + 1, tbbCol).setValue(base);
-        var tbCol = col('Total Budget');
-        if (tbCol) sheet.getRange(i + 1, tbCol).setValue(base);
-        var katCol = col('Kategori IDs');
-        if (katCol) sheet.getRange(i + 1, katCol).setValue((data.kategoriIds || []).join(','));
-        var walCol = col('Wallet IDs');
-        if (walCol) sheet.getRange(i + 1, walCol).setValue((data.walletIds || []).join(','));
-        return { success: true };
-      }
+      if (String(values[i][0]).trim() !== String(data.id).trim()) continue;
+      
+      var updates = {
+        'Nama':               data.nama,
+        'Periode':            data.periode || 'bulanan',
+        'Bulan':              Number(data.bulan),
+        'Tahun':              Number(data.tahun),
+        'Total Budget':       base,
+        'Total Budget Base':  base,
+        'Kategori IDs':       (data.kategoriIds || []).join(','),
+        'Wallet IDs':         (data.walletIds   || []).join(',')
+      };
+      
+      Object.keys(updates).forEach(function(name) {
+        var c = col(name);
+        if (c) sheet.getRange(i + 1, c).setValue(updates[name]);
+      });
+      
+      return { success: true };
     }
     return { error: 'Budget tidak ditemukan' };
-  } catch (e) { return { error: e.message }; }
+  } catch(e) { return { error: e.message }; }
 }
 
 function deleteBudget(id) {
@@ -585,9 +604,9 @@ function deleteBudget(id) {
 // ─────────────────────────────────────────
 function getTransactionsByBudget(budgetId) {
   try {
-    const sheet   = getSheet(SHEET_NAMES.BUDGETS);
+    const sheet = getSheet(SHEET_NAMES.BUDGETS);
     const budgets = sheetToObjects(sheet);
-    const b       = budgets.find(row => row['ID'] === budgetId);
+    const b = budgets.find(row => row['ID'] === budgetId);
     if (!b) return { error: 'Budget tidak ditemukan' };
 
     const bulan = Number(b['Bulan']);
@@ -600,9 +619,9 @@ function getTransactionsByBudget(budgetId) {
       ? b['Wallet IDs'].toString().split(',').map(x => x.trim()).filter(x => x)
       : [];
 
-    const cats    = sheetToObjects(getSheet(SHEET_NAMES.CATEGORIES));
+    const cats = sheetToObjects(getSheet(SHEET_NAMES.CATEGORIES));
     const wallets = sheetToObjects(getSheet(SHEET_NAMES.WALLETS));
-    const catMap    = {}; cats.forEach(c    => { catMap[c['ID']]    = c['Nama']; });
+    const catMap = {}; cats.forEach(c => { catMap[c['ID']] = c['Nama']; });
     const walletMap = {}; wallets.forEach(w => { walletMap[w['ID']] = w['Nama']; });
 
     const txs = getTransactionsRaw().filter(tx => {
@@ -610,14 +629,14 @@ function getTransactionsByBudget(budgetId) {
       const d = new Date(tx['Tanggal']);
       if (d.getMonth() + 1 !== bulan || d.getFullYear() !== tahun) return false;
       const matchWallet = walletIds.length === 0 || walletIds.includes(tx['Wallet'].toString().trim());
-      const matchKat    = kategoriIds.length === 0 || kategoriIds.includes(tx['Kategori'].toString().trim());
+      const matchKat = kategoriIds.length === 0 || kategoriIds.includes(tx['Kategori'].toString().trim());
       return matchWallet && matchKat;
     });
 
     return {
       budget: {
-        id:          b['ID'],
-        nama:        b['Nama'],
+        id: b['ID'],
+        nama: b['Nama'],
         bulan,
         tahun,
         totalBudget: Number(b['Total Budget']) || 0,
@@ -627,19 +646,19 @@ function getTransactionsByBudget(budgetId) {
       transactions: txs
         .sort((a, z) => new Date(z['Tanggal']) - new Date(a['Tanggal']))
         .map(tx => ({
-          id:          tx['ID'],
-          tanggal:     formatDate(tx['Tanggal']),
-          kategori:    tx['Kategori'],
-          kategoriNama:catMap[tx['Kategori']] || tx['Kategori'] || 'Lainnya',
-          wallet:      tx['Wallet'],
-          walletNama:  walletMap[tx['Wallet']] || tx['Wallet'] || '-',
-          jumlah:      Number(tx['Jumlah']) || 0,
-          catatan:     tx['Catatan'] || ''
+          id: tx['ID'],
+          tanggal: formatDate(tx['Tanggal']),
+          kategori: tx['Kategori'],
+          kategoriNama: catMap[tx['Kategori']] || tx['Kategori'] || 'Lainnya',
+          wallet: tx['Wallet'],
+          walletNama: walletMap[tx['Wallet']] || tx['Wallet'] || '-',
+          jumlah: Number(tx['Jumlah']) || 0,
+          catatan: tx['Catatan'] || ''
         })),
       catMap,
       walletMap
     };
-  } catch(e) { return { error: e.message }; }
+  } catch (e) { return { error: e.message }; }
 }
 // ─────────────────────────────────────────────
 // HUTANG PIUTANG
@@ -725,9 +744,9 @@ function payDebt(data) {
     function colIdx(name) { return headers.indexOf(name); }
     for (var i = 1; i < values.length; i++) {
       if (String(values[i][0]).trim() === String(data.id).trim()) {
-        var jumlahAwal  = Number(values[i][colIdx('Jumlah Awal')]) || 0;
+        var jumlahAwal = Number(values[i][colIdx('Jumlah Awal')]) || 0;
         var lunasBefore = Number(values[i][colIdx('Jumlah Lunas')]) || 0;
-        var lunasNow    = Math.min(lunasBefore + (Number(data.jumlahBayar) || 0), jumlahAwal);
+        var lunasNow = Math.min(lunasBefore + (Number(data.jumlahBayar) || 0), jumlahAwal);
         sheet.getRange(i + 1, col('Jumlah Lunas')).setValue(lunasNow);
         var status = lunasNow >= jumlahAwal ? 'lunas' : 'aktif';
         sheet.getRange(i + 1, col('Status')).setValue(status);
@@ -753,18 +772,18 @@ function getDebtSummary() {
   try {
     var debts = getDebts();
     if (debts.error) return debts;
-    var active  = debts.filter(function (d) { return d.status === 'aktif'; });
-    var hutang  = active.filter(function (d) { return d.tipe === 'hutang'; });
+    var active = debts.filter(function (d) { return d.status === 'aktif'; });
+    var hutang = active.filter(function (d) { return d.tipe === 'hutang'; });
     var piutang = active.filter(function (d) { return d.tipe === 'piutang'; });
     var overdue = active.filter(function (d) { return d.overdue; });
     return {
-      totalHutang:  hutang.reduce(function (s, d) { return s + d.sisaTagihan; }, 0),
+      totalHutang: hutang.reduce(function (s, d) { return s + d.sisaTagihan; }, 0),
       totalPiutang: piutang.reduce(function (s, d) { return s + d.sisaTagihan; }, 0),
-      netPosition:  piutang.reduce(function (s, d) { return s + d.sisaTagihan; }, 0) - hutang.reduce(function (s, d) { return s + d.sisaTagihan; }, 0),
-      jumlahHutang:  hutang.length,
+      netPosition: piutang.reduce(function (s, d) { return s + d.sisaTagihan; }, 0) - hutang.reduce(function (s, d) { return s + d.sisaTagihan; }, 0),
+      jumlahHutang: hutang.length,
       jumlahPiutang: piutang.length,
-      overdueCount:  overdue.length,
-      overdueItems:  overdue
+      overdueCount: overdue.length,
+      overdueItems: overdue
     };
   } catch (e) { return { error: e.message }; }
 }
@@ -776,7 +795,7 @@ function getDebtSummary() {
 function getMonthlyReport(bulan, tahun) {
   try {
     var b = Number(bulan) || (new Date().getMonth() + 1);
-    var t = Number(tahun)  || new Date().getFullYear();
+    var t = Number(tahun) || new Date().getFullYear();
     var txs = getTransactionsRaw().filter(function (tx) {
       var d = new Date(tx['Tanggal']);
       return d.getMonth() + 1 === b && d.getFullYear() === t;
@@ -789,10 +808,10 @@ function getMonthlyReport(bulan, tahun) {
     var byKategori = {}, byWallet = {}, byMinggu = {};
 
     txs.forEach(function (tx) {
-      var jumlah  = Number(tx['Jumlah']) || 0;
+      var jumlah = Number(tx['Jumlah']) || 0;
       var catNama = catMap[tx['Kategori']] || tx['Kategori'] || 'Lainnya';
       var walNama = walletMap[tx['Wallet']] || tx['Wallet'] || '-';
-      var minggu  = 'Minggu ke-' + Math.ceil(new Date(tx['Tanggal']).getDate() / 7);
+      var minggu = 'Minggu ke-' + Math.ceil(new Date(tx['Tanggal']).getDate() / 7);
       if (tx['Tipe'] === 'pemasukan') {
         totalPemasukan += jumlah;
         if (!byKategori[catNama]) byKategori[catNama] = { pemasukan: 0, pengeluaran: 0 };
@@ -803,7 +822,7 @@ function getMonthlyReport(bulan, tahun) {
         if (!byKategori[catNama]) byKategori[catNama] = { pemasukan: 0, pengeluaran: 0 };
         byKategori[catNama].pengeluaran += jumlah;
         byWallet[walNama] = (byWallet[walNama] || 0) + jumlah;
-        byMinggu[minggu]  = (byMinggu[minggu] || 0) + jumlah;
+        byMinggu[minggu] = (byMinggu[minggu] || 0) + jumlah;
       }
     });
 
@@ -811,13 +830,13 @@ function getMonthlyReport(bulan, tahun) {
       .sort(function (a, b) { return new Date(a['Tanggal']) - new Date(b['Tanggal']); })
       .map(function (tx) {
         return {
-          tanggal:      formatDate(tx['Tanggal']),
-          tipe:         tx['Tipe'],
-          kategori:     catMap[tx['Kategori']] || tx['Kategori'] || '-',
-          wallet:       walletMap[tx['Wallet']] || tx['Wallet'] || '-',
+          tanggal: formatDate(tx['Tanggal']),
+          tipe: tx['Tipe'],
+          kategori: catMap[tx['Kategori']] || tx['Kategori'] || '-',
+          wallet: walletMap[tx['Wallet']] || tx['Wallet'] || '-',
           walletTujuan: tx['Tipe'] === 'transfer' ? (walletMap[tx['Wallet Tujuan']] || tx['Wallet Tujuan'] || '-') : '',
-          jumlah:       Number(tx['Jumlah']) || 0,
-          catatan:      tx['Catatan'] || ''
+          jumlah: Number(tx['Jumlah']) || 0,
+          catatan: tx['Catatan'] || ''
         };
       });
 
@@ -836,7 +855,7 @@ function exportToCSV(bulan, tahun) {
   try {
     var report = getMonthlyReport(bulan, tahun);
     if (report.error) return { error: report.error };
-    var MN  = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    var MN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     var csv = 'Laporan Keuangan - ' + MN[report.bulan - 1] + ' ' + report.tahun + '\n';
     csv += 'Total Pemasukan,Rp ' + report.totalPemasukan.toLocaleString('id-ID') + '\n';
     csv += 'Total Pengeluaran,Rp ' + report.totalPengeluaran.toLocaleString('id-ID') + '\n';
@@ -856,7 +875,7 @@ function exportToCSV(bulan, tahun) {
 function getDashboardData(bulan, tahun) {
   try {
     var b = Number(bulan) || (new Date().getMonth() + 1);
-    var t = Number(tahun)  || new Date().getFullYear();
+    var t = Number(tahun) || new Date().getFullYear();
     var txs = getTransactionsRaw().filter(function (tx) {
       var d = new Date(tx['Tanggal']);
       return d.getMonth() + 1 === b && d.getFullYear() === t;
@@ -867,7 +886,7 @@ function getDashboardData(bulan, tahun) {
 
     txs.forEach(function (tx) {
       var jumlah = Number(tx['Jumlah']) || 0;
-      var hari   = formatDate(tx['Tanggal']);
+      var hari = formatDate(tx['Tanggal']);
       if (!byHari[hari]) byHari[hari] = { pemasukan: 0, pengeluaran: 0 };
       if (tx['Tipe'] === 'pemasukan') {
         totalPemasukan += jumlah;
@@ -887,15 +906,15 @@ function getDashboardData(bulan, tahun) {
 
     return {
       bulan: b, tahun: t,
-      totalPemasukan:   totalPemasukan,
+      totalPemasukan: totalPemasukan,
       totalPengeluaran: totalPengeluaran,
-      totalTransfer:    totalTransfer,
-      saldo:            totalPemasukan - totalPengeluaran,
+      totalTransfer: totalTransfer,
+      saldo: totalPemasukan - totalPengeluaran,
       totalSaldoWallet: totalSaldoWallet,
       byKategoriPengeluaran: byKategoriPengeluaran,
       byWallet: byWallet,
-      byHari:   Object.keys(byHari).map(function (k) { return Object.assign({ tanggal: k }, byHari[k]); })
-                  .sort(function (a, b) { return a.tanggal.localeCompare(b.tanggal); }),
+      byHari: Object.keys(byHari).map(function (k) { return Object.assign({ tanggal: k }, byHari[k]); })
+        .sort(function (a, b) { return a.tanggal.localeCompare(b.tanggal); }),
       jumlahTransaksi: txs.length
     };
   } catch (e) { return { error: e.message }; }
