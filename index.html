@@ -1484,9 +1484,9 @@
     if (!sum || sum.error) { el.innerHTML = '<div class="d-flex justify-content-center py-3"><div class="spinner-border spinner-border-sm"></div></div>'; return; }
     const net = sum.netPosition;
     el.innerHTML = `
-      <div class="col-4"><div class="hp-sc card"><div class="card-body p-3"><div class="text-uppercase text-muted fw-semibold mb-1" style="font-size:10px;letter-spacing:.5px">Hutang Saya</div><div class="mono fw-bold" style="font-size:16px;color:var(--ft-red)">${fc(sum.totalHutang)}</div><div class="text-muted" style="font-size:10px;margin-top:2px">${sum.jumlahHutang} aktif</div></div></div></div>
-      <div class="col-4"><div class="hp-sc card"><div class="card-body p-3"><div class="text-uppercase text-muted fw-semibold mb-1" style="font-size:10px;letter-spacing:.5px">Piutang Saya</div><div class="mono fw-bold" style="font-size:16px;color:var(--ft-green)">${fc(sum.totalPiutang)}</div><div class="text-muted" style="font-size:10px;margin-top:2px">${sum.jumlahPiutang} aktif</div></div></div></div>
-      <div class="col-4"><div class="hp-sc card"><div class="card-body p-3"><div class="text-uppercase text-muted fw-semibold mb-1" style="font-size:10px;letter-spacing:.5px">Posisi Bersih</div><div class="mono fw-bold" style="font-size:16px;color:${net>=0?'var(--ft-green)':'var(--ft-red)'}">${net>=0?'+':''}${fc(net)}</div><div class="text-muted" style="font-size:10px;margin-top:2px">${net>=0?'Piutang lebih':'Hutang lebih'}${sum.overdueCount>0?` · <strong style="color:var(--ft-red)">${sum.overdueCount} JT</strong>`:''}</div></div></div></div>`;
+      <div class="col-6 col-md-4"><div class="hp-sc card"><div class="card-body p-3"><div class="text-uppercase text-muted fw-semibold mb-1" style="font-size:10px;letter-spacing:.5px">Hutang Saya</div><div class="mono fw-bold" style="font-size:clamp(11px,2.5vw,16px);color:var(--ft-red)">${fc(sum.totalHutang)}</div><div class="text-muted" style="font-size:10px;margin-top:2px">${sum.jumlahHutang} aktif</div></div></div></div>
+      <div class="col-6 col-md-4"><div class="hp-sc card"><div class="card-body p-3"><div class="text-uppercase text-muted fw-semibold mb-1" style="font-size:10px;letter-spacing:.5px">Piutang Saya</div><div class="mono fw-bold" style="font-size:clamp(11px,2.5vw,16px);color:var(--ft-green)">${fc(sum.totalPiutang)}</div><div class="text-muted" style="font-size:10px;margin-top:2px">${sum.jumlahPiutang} aktif</div></div></div></div>
+      <div class="col-6 col-md-4"><div class="hp-sc card"><div class="card-body p-3"><div class="text-uppercase text-muted fw-semibold mb-1" style="font-size:10px;letter-spacing:.5px">Posisi Bersih</div><div class="mono fw-bold" style="font-size:clamp(11px,2.5vw,16px);color:${net>=0?'var(--ft-green)':'var(--ft-red)'}">${net>=0?'+':''}${fc(net)}</div><div class="text-muted" style="font-size:10px;margin-top:2px">${net>=0?'Piutang lebih':'Hutang lebih'}${sum.overdueCount>0?` · <strong style="color:var(--ft-red)">${sum.overdueCount} JT</strong>`:''}</div></div></div></div>`;
   }
   function renderDebtList() {
     const el = document.getElementById('debt-list');
@@ -1826,7 +1826,7 @@
       </div>
       ${katE.length>1?`<div class="mb-3"><div class="text-uppercase fw-semibold text-muted mb-2" style="font-size:10px;letter-spacing:.7px">Per Kategori</div><div class="d-flex flex-column gap-2">${katBars}</div></div>`:''}
       <div class="text-uppercase fw-semibold text-muted mb-2" style="font-size:10px;letter-spacing:.7px">Daftar Transaksi</div>
-      <div class="d-flex flex-column gap-1">${txRows}</div>
+      <div class="d-flex flex-column gap-1" style="max-height:340px;overflow-y:auto;padding-right:2px;padding-bottom:300px">${txRows}</div>
     </div>`);
   }
 
@@ -1877,7 +1877,7 @@
     const tot = parseFloat(document.getElementById('btot').value);
     if (!nam) { toast('Masukkan nama budget','err'); return; }
     if (!tot||tot<0) { toast('Masukkan total budget','err'); return; }
-    const eid = document.getElementById('bid')?.value;
+    const eid = _editBudget?.id || null;
     const data = {nama:nam,totalBudgetBase:tot,totalBudget:tot,bulan:parseInt(document.getElementById('bbln').value),tahun:parseInt(document.getElementById('bthn').value),periode:'bulanan',kategoriIds:[...S.ms.kat],walletIds:[...S.ms.wal]};
     if (eid) data.id = eid;
     const r = await gs(eid?'updateBudget':'addBudget', data);
