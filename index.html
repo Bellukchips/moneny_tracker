@@ -2065,41 +2065,122 @@
   }
 
   async function showBudgetTx(budgetId) {
-    showM(`
+  showM(`
     <div class="modal-header"><h5 class="modal-title">Transaksi Budget</h5><button type="button" class="btn-close" onclick="closeM()"></button></div>
     <div class="modal-body"><div class="d-flex justify-content-center py-3"><div class="spinner-border spinner-border-sm"></div></div></div>`);
-    const res = await gs('getTransactionsByBudget', budgetId);
-    if (!res||res.error) { toast(res?.error||'Gagal memuat','err'); closeM(); return; }
-    const {budget, transactions} = res;
-    const total = transactions.reduce((s,t)=>s+t.jumlah,0);
-    const pct = budget.totalBudget>0?Math.round(total/budget.totalBudget*100):0;
-    const st = pct>=100?'over':pct>=75?'warn':'ok';
-    const stC = st==='ok'?'var(--ft-green)':st==='warn'?'var(--ft-yellow)':'var(--ft-red)';
+
+    // Refresh dulu agar data selalu fresh
+    const [res, freshBudgets] = await Promise.all([
+      gs('getTransactionsByBudget', budgetId),
+      gs('getBudgets')
+    ]);
+    
+    if (freshBudgets) S.budgets = toArr(freshBudgets);
+    
+    if (!res || res.error) { toast(res?.error || 'Gagal memuat', 'err'); closeM(); return; }
+
+    // Ambil dari data fresh
+    const budgetLive  = S.budgets.find(b => b.id === budgetId);
+    const totalBudget = budgetLive?.totalBudget    ?? 0;
+    const terpakai    = budgetLive?.terpakai       ?? 0;
+    const sisa        = budgetLive?.sisa           ?? 0;
+    const pct         = budgetLive?.persentase     ?? 0;
+    const st          = pct >= 100 ? 'over' : pct >= 75 ? 'warn' : 'ok';
+    const stC         = st === 'ok' ? 'var(--ft-green)' : st === 'warn' ? 'var(--ft-yellow)' : 'var(--ft-red)';
+
+    const { budget, transactions } = res;
+
+    // Per kategori
     const byKat = {};
-    transactions.forEach(tx=>{if(!byKat[tx.kategoriNama])byKat[tx.kategoriNama]=0;byKat[tx.kategoriNama]+=tx.jumlah;});
-    const katE = Object.entries(byKat).sort((a,b)=>b[1]-a[1]);
-    const mxK = Math.max(...katE.map(e=>e[1]),1);
-    const katBars = katE.length ? katE.map(([nama,val])=>{const cat=S.cats.find(c=>c.nama===nama);return `<div class="br mb-1"><div class="bl text-muted">${esc(nama)}</div><div class="bt"><div class="bf" style="width:${val/mxK*100}%;background:${cat?.warna||'var(--ft-red)'}"></div></div><div class="bv text-muted">${fc(val)}</div></div>`;}).join('') : '<p class="text-muted small">Tidak ada data</p>';
-    const txRows = transactions.length ? transactions.map(tx=>`<div class="txi border rounded-3" style="cursor:default"><div class="txic pengeluaran"><i class="fa fa-arrow-up"></i></div><div class="txb"><div class="txn">${esc(tx.catatan||tx.kategoriNama)}</div><div class="txm">${esc(tx.walletNama)} · ${esc(tx.kategoriNama)} · ${tx.tanggal}</div></div><div class="txa pengeluaran">-${fc(tx.jumlah)}</div></div>`).join('') : '<div class="text-center py-3 text-muted"><i class="fa fa-inbox d-block mb-2" style="opacity:.2"></i><small>Belum ada transaksi</small></div>';
+    transactions.forEach(tx => {
+      if (!byKat[tx.kategoriNama]) byKat[tx.kategoriNama] = 0;
+      byKat[tx.kategoriNama] += tx.jumlah;
+    });
+    const katE = Object.entries(byKat).sort((a,b) => b[1] - a[1]);
+    const mxK  = Math.max(...katE.map(e => e[1]), 1);
+    const katBars = katE.length
+      ? katE.map(([nama, val]) => {
+          const cat = S.cats.find(c => c.nama === nama);
+          return `<div class="br mb-1">
+            <div class="bl text-muted">${esc(nama)}</div>
+            <div class="bt"><div class="bf" style="width:${val/mxK*100}%;background:${cat?.warna||'var(--ft-red)'}"></div></div>
+            <div class="bv text-muted">${fc(val)}</div>
+          </div>`;
+        }).join('')
+      : '<p class="text-muted small">Tidak ada data</p>';
+
+    // Info transfer masuk (kalau ada)
+    const transferInfo = budgetLive?.totalTransferMasuk > 0
+      ? `<div class="d-flex justify-content-between align-items-center py-2 border-bottom" style="font-size:11px">
+          <span class="text-muted"><i class="fa fa-arrows-left-right me-1" style="color:var(--ft-blue)"></i>Transfer masuk</span>
+          <span class="mono fw-bold" style="color:var(--ft-blue)">+${fc(budgetLive.totalTransferMasuk)}</span>
+        </div>
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom" style="font-size:11px">
+          <span class="text-muted">Anggaran awal</span>
+          <span class="mono">${fc(budgetLive.totalBudgetBase)}</span>
+        </div>`
+      : '';
+
+    const txRows = transactions.length
+      ? transactions.map(tx => `
+          <div class="txi border rounded-3" style="cursor:default">
+            <div class="txic pengeluaran"><i class="fa fa-arrow-up"></i></div>
+            <div class="txb">
+              <div class="txn">${esc(tx.catatan || tx.kategoriNama)}</div>
+              <div class="txm">${esc(tx.walletNama)} · ${esc(tx.kategoriNama)} · ${tx.tanggal}</div>
+            </div>
+            <div class="txa pengeluaran">-${fc(tx.jumlah)}</div>
+          </div>`).join('')
+      : '<div class="text-center py-3 text-muted"><i class="fa fa-inbox d-block mb-2" style="opacity:.2"></i><small>Belum ada transaksi</small></div>';
+
     showM(`
     <div class="modal-header">
-      <div><div class="modal-title fw-semibold">${esc(budget.nama)}</div><div class="text-muted mt-1" style="font-size:11px">${MN[budget.bulan-1]} ${budget.tahun} · ${transactions.length} transaksi</div></div>
+      <div>
+        <div class="modal-title fw-semibold">${esc(budget.nama)}</div>
+        <div class="text-muted mt-1" style="font-size:11px">${MN[budget.bulan-1]} ${budget.tahun} · ${transactions.length} transaksi</div>
+      </div>
       <button type="button" class="btn-close" onclick="closeM()"></button>
     </div>
     <div class="modal-body">
+
+      <!-- Ringkasan budget -->
       <div class="rounded-3 border p-3 mb-3">
         <div class="d-flex justify-content-between align-items-center mb-2">
-          <div><div class="mono fw-bold" style="font-size:20px;color:${stC}">${fc(total)}</div><div class="text-muted mt-1" style="font-size:11px">dari ${fc(budget.totalBudget)}</div></div>
-          <div class="text-end"><span class="badge ${st==='ok'?'bg-success':st==='warn'?'bg-warning text-dark':'bg-danger'} fs-6">${pct}%</span><div class="text-muted mt-1" style="font-size:11px">Sisa ${fc(budget.totalBudget-total)}</div></div>
+          <div>
+            <div class="mono fw-bold" style="font-size:20px;color:${stC}">${fc(terpakai)}</div>
+            <div class="text-muted mt-1" style="font-size:11px">dari ${fc(totalBudget)}</div>
+          </div>
+          <div class="text-end">
+            <span class="badge ${st==='ok'?'bg-success':st==='warn'?'bg-warning text-dark':'bg-danger'} fs-6">${pct}%</span>
+            <div class="text-muted mt-1" style="font-size:11px">Sisa <strong class="mono" style="color:${sisa>=0?'var(--ft-green)':'var(--ft-red)'}">${fc(sisa)}</strong></div>
+          </div>
         </div>
-        <div class="progress" style="height:4px"><div class="progress-bar ${st==='ok'?'bg-success':st==='warn'?'bg-warning':'bg-danger'}" style="width:${Math.min(pct,100)}%"></div></div>
+        <div class="progress mb-3" style="height:4px">
+          <div class="progress-bar ${st==='ok'?'bg-success':st==='warn'?'bg-warning':'bg-danger'}" style="width:${Math.min(pct,100)}%"></div>
+        </div>
+        <!-- Rincian anggaran -->
+        ${transferInfo}
+        <div class="d-flex justify-content-between align-items-center pt-2" style="font-size:11px">
+          <span class="text-muted"><i class="fa fa-arrow-up me-1" style="color:var(--ft-red)"></i>Total terpakai</span>
+          <span class="mono fw-bold" style="color:var(--ft-red)">-${fc(terpakai)}</span>
+        </div>
       </div>
-      ${katE.length>1?`<div class="mb-3"><div class="text-uppercase fw-semibold text-muted mb-2" style="font-size:10px;letter-spacing:.7px">Per Kategori</div><div class="d-flex flex-column gap-2">${katBars}</div></div>`:''}
+
+      <!-- Per kategori -->
+      ${katE.length > 1 ? `
+      <div class="mb-3">
+        <div class="text-uppercase fw-semibold text-muted mb-2" style="font-size:10px;letter-spacing:.7px">Per Kategori</div>
+        <div class="d-flex flex-column gap-2">${katBars}</div>
+      </div>` : ''}
+
+      <!-- Daftar transaksi -->
       <div class="text-uppercase fw-semibold text-muted mb-2" style="font-size:10px;letter-spacing:.7px">Daftar Transaksi</div>
-      <div class="d-flex flex-column gap-1" style="max-height:340px;overflow-y:auto;padding-right:2px;padding-bottom:300px">${txRows}</div>
+      <div class="d-flex flex-column gap-1" style="max-height:340px;overflow-y:auto;padding-right:2px">
+        ${txRows}
+      </div>
+
     </div>`);
   }
-
  function renderMs(type) {
   const sel   = S.ms[type];
   const items = type === 'wal'
