@@ -727,6 +727,58 @@
         display: none;
       }
     }
+
+    .calc-btn {
+      background: var(--color-background-primary, #1a1a1a);
+      border: none;
+      color: inherit;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 17px;
+      font-weight: 500;
+      padding: 18px 10px;
+      cursor: pointer;
+      transition: opacity .12s, transform .08s;
+      text-align: center;
+      user-select: none;
+    }
+
+    .calc-btn:hover {
+      opacity: .75;
+    }
+
+    .calc-btn:active {
+      transform: scale(.92);
+    }
+
+    .calc-fn {
+      background: rgba(128, 128, 128, .18);
+      color: inherit;
+    }
+
+    .calc-op {
+      background: rgba(232, 255, 71, .15);
+      color: var(--ft-accent);
+      font-size: 20px;
+    }
+
+    .calc-op.active {
+      background: var(--ft-accent);
+      color: #111;
+    }
+
+    .calc-eq {
+      background: var(--ft-accent);
+      color: #111;
+      font-size: 20px;
+    }
+
+    [data-bs-theme="light"] .calc-btn {
+      background: #ffffff;
+    }
+
+    [data-bs-theme="light"] .calc-fn {
+      background: rgba(0, 0, 0, .09);
+    }
   </style>
 </head>
 
@@ -797,6 +849,9 @@
           <div class="topbar-right d-flex align-items-center gap-2 flex-shrink-0">
             <button class="btn btn-sm btn-outline-secondary btn-export d-none" id="btn-export" onclick="doExport()">
           <i class="fa fa-download"></i><span class="btn-lbl ms-1">Export CSV</span>
+        </button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="openCalc()" title="Kalkulator">
+          <i class="fa fa-calculator"></i>
         </button>
             <button class="btn-ft-accent" onclick="openTxModal()">
           <i class="fa fa-plus"></i><span class="btn-lbl">Transaksi</span>
@@ -1060,7 +1115,64 @@
           </div>
         </div>
       </div>
-
+      <!-- CALCULATOR -->
+      <div id="calc-overlay" onclick="closeCalc()"
+        style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.3)"></div>
+      <div id="calc-panel"
+        style="display:none;position:fixed;bottom:80px;right:20px;z-index:9999;width:280px;border-radius:16px;overflow:hidden;box-shadow:0 16px 48px rgba(0,0,0,.4)">
+        <div class="border bg-body" style="border-radius:16px;overflow:hidden">
+          <!-- Display -->
+          <div style="padding:16px 18px 10px;background:rgba(128,128,128,.07)">
+            <div id="calc-expr"
+              style="font-size:11px;min-height:16px;opacity:.45;font-family:'DM Mono',monospace;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+              &nbsp;</div>
+            <div id="calc-display"
+              style="font-size:28px;font-weight:700;font-family:'DM Mono',monospace;text-align:right;letter-spacing:-1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+              0</div>
+            <div id="calc-result-fmt"
+              style="font-size:11px;min-height:16px;opacity:.4;font-family:'DM Mono',monospace;text-align:right">&nbsp;
+            </div>
+          </div>
+          <!-- Buttons -->
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:rgba(128,128,128,.1)">
+            <!-- Row 1 -->
+            <button class="calc-btn calc-fn" onclick="calcAC()">AC</button>
+            <button class="calc-btn calc-fn" onclick="calcSign()">+/-</button>
+            <button class="calc-btn calc-fn" onclick="calcPercent()">%</button>
+            <button class="calc-btn calc-op" onclick="calcOp('/')">÷</button>
+            <!-- Row 2 -->
+            <button class="calc-btn" onclick="calcNum('7')">7</button>
+            <button class="calc-btn" onclick="calcNum('8')">8</button>
+            <button class="calc-btn" onclick="calcNum('9')">9</button>
+            <button class="calc-btn calc-op" onclick="calcOp('*')">×</button>
+            <!-- Row 3 -->
+            <button class="calc-btn" onclick="calcNum('4')">4</button>
+            <button class="calc-btn" onclick="calcNum('5')">5</button>
+            <button class="calc-btn" onclick="calcNum('6')">6</button>
+            <button class="calc-btn calc-op" onclick="calcOp('-')">−</button>
+            <!-- Row 4 -->
+            <button class="calc-btn" onclick="calcNum('1')">1</button>
+            <button class="calc-btn" onclick="calcNum('2')">2</button>
+            <button class="calc-btn" onclick="calcNum('3')">3</button>
+            <button class="calc-btn calc-op" onclick="calcOp('+')">+</button>
+            <!-- Row 5 -->
+            <button class="calc-btn" onclick="calcNum('0')" style="grid-column:span 2;text-align:left;padding-left:24px">0</button>
+            <button class="calc-btn" onclick="calcDot()">.</button>
+            <button class="calc-btn calc-eq" onclick="calcEq()">=</button>
+          </div>
+          <!-- Use result -->
+          <div style="padding:10px 12px;display:flex;gap:8px">
+            <button class="btn btn-sm flex-fill" style="font-size:11px;background:rgba(128,128,128,.1)"
+              onclick="calcCopy()">
+        <i class="fa fa-copy me-1"></i>Copy
+      </button>
+            <button class="btn-ft-accent flex-fill justify-content-center" style="font-size:11px"
+              onclick="calcUseInTx()">
+        <i class="fa fa-arrow-right-to-bracket me-1"></i>Pakai di Transaksi
+      </button>
+          </div>
+        </div>
+      </div>
       <!-- TOAST CONTAINER -->
       <div class="toast-container position-fixed bottom-0 end-0 p-3" id="tbox" style="z-index:9999"></div>
     </div>
@@ -2197,7 +2309,190 @@
   }
 
   async function initSheets() { toast('Menginisialisasi...','inf'); const r=await gs('initializeSheets'); if(r?.success){toast('Berhasil!','ok');loadBase();}else toast(r?.error||'Gagal','err'); }
+  /* ─────────────────────────────────────────────
+    CALCULATOR
+    ───────────────────────────────────────────── */
+  const C = {
+    display: '0',
+    expr: '',
+    operand: null,
+    operator: null,
+    waitNext: false,
+    lastResult: 0
+  };
 
+  function openCalc() {
+    document.getElementById('calc-panel').style.display = 'block';
+    document.getElementById('calc-overlay').style.display = 'block';
+    calcRender();
+  }
+
+  function closeCalc() {
+    document.getElementById('calc-panel').style.display = 'none';
+    document.getElementById('calc-overlay').style.display = 'none';
+  }
+
+  function calcRender() {
+    const disp = document.getElementById('calc-display');
+    const expr = document.getElementById('calc-expr');
+    const fmt  = document.getElementById('calc-result-fmt');
+    
+    disp.textContent = C.display;
+    expr.textContent = C.expr || '\u00a0';
+    
+    // Format Rupiah di bawah display kalau angkanya besar
+    const num = parseFloat(C.display.replace(',', '.'));
+    if (!isNaN(num) && Math.abs(num) >= 1000) {
+      fmt.textContent = fc(num);
+    } else {
+      fmt.textContent = '\u00a0';
+    }
+    
+    // Highlight tombol operator aktif
+    document.querySelectorAll('.calc-op').forEach(b => b.classList.remove('active'));
+    if (C.operator && C.waitNext) {
+      const opMap = {'+':'+', '-':'−', '*':'×', '/':'÷'};
+      document.querySelectorAll('.calc-op').forEach(b => {
+        if (b.textContent.trim() === opMap[C.operator]) b.classList.add('active');
+      });
+    }
+  }
+
+  function calcNum(n) {
+    if (C.waitNext) {
+      C.display  = n;
+      C.waitNext = false;
+    } else {
+      C.display = C.display === '0' ? n : C.display + n;
+    }
+    // Batasi panjang input
+    if (C.display.replace('-','').replace('.','').length > 12) {
+      C.display = C.display.slice(0, -1);
+    }
+    calcRender();
+  }
+
+  function calcDot() {
+    if (C.waitNext) { C.display = '0.'; C.waitNext = false; calcRender(); return; }
+    if (!C.display.includes('.')) C.display += '.';
+    calcRender();
+  }
+
+  function calcOp(op) {
+    const cur = parseFloat(C.display);
+    const opLabel = {'+':'+', '-':'−', '*':'×', '/':'÷'}[op];
+    
+    if (C.operand !== null && !C.waitNext) {
+      // Hitung dulu operasi sebelumnya
+      const res = calcCompute(C.operand, C.operator, cur);
+      C.display  = formatNum(res);
+      C.lastResult = res;
+      C.expr     = formatNum(res) + ' ' + opLabel;
+      C.operand  = res;
+    } else {
+      C.operand = cur;
+      C.expr    = C.display + ' ' + opLabel;
+    }
+    C.operator = op;
+    C.waitNext = true;
+    calcRender();
+  }
+
+  function calcEq() {
+    if (C.operator === null) return;
+    const cur = parseFloat(C.display);
+    const res = calcCompute(C.operand, C.operator, cur);
+    const opLabel = {'+':'+', '-':'−', '*':'×', '/':'÷'}[C.operator];
+    C.expr     = formatNum(C.operand) + ' ' + opLabel + ' ' + formatNum(cur) + ' =';
+    C.display  = formatNum(res);
+    C.lastResult = res;
+    C.operand  = null;
+    C.operator = null;
+    C.waitNext = true;
+    calcRender();
+  }
+
+  function calcCompute(a, op, b) {
+    switch(op) {
+      case '+': return a + b;
+      case '-': return a - b;
+      case '*': return a * b;
+      case '/': return b !== 0 ? a / b : 0;
+      default:  return b;
+    }
+  }
+
+  function calcAC() {
+    C.display  = '0';
+    C.expr     = '';
+    C.operand  = null;
+    C.operator = null;
+    C.waitNext = false;
+    calcRender();
+  }
+
+  function calcSign() {
+    const n = parseFloat(C.display);
+    if (!isNaN(n) && n !== 0) C.display = formatNum(-n);
+    calcRender();
+  }
+
+  function calcPercent() {
+    const n = parseFloat(C.display);
+    if (!isNaN(n)) C.display = formatNum(n / 100);
+    calcRender();
+  }
+
+  function formatNum(n) {
+    if (isNaN(n)) return '0';
+    // Hindari floating point noise
+    const s = parseFloat(n.toPrecision(12)).toString();
+    return s;
+  }
+
+  function calcCopy() {
+    const val = parseFloat(C.display);
+    if (isNaN(val)) return;
+    navigator.clipboard?.writeText(val.toString()).then(() => toast('Disalin!', 'ok'));
+  }
+
+  function calcUseInTx() {
+    const val = parseFloat(C.display);
+    if (isNaN(val) || val <= 0) { toast('Hasil harus lebih dari 0', 'err'); return; }
+    closeCalc();
+    openTxModal();
+    // Tunggu modal terbuka lalu isi jumlah
+    setTimeout(() => {
+      const inp = document.getElementById('tjml');
+      if (inp) {
+        inp.value = val;
+        inp.dispatchEvent(new Event('input'));
+        toast('Nominal dari kalkulator diterapkan', 'ok');
+      }
+    }, 350);
+  }
+
+  // Keyboard support
+  document.addEventListener('keydown', e => {
+    const panel = document.getElementById('calc-panel');
+    if (panel.style.display === 'none') return;
+    if (e.key >= '0' && e.key <= '9') calcNum(e.key);
+    else if (e.key === '.') calcDot();
+    else if (e.key === '+') calcOp('+');
+    else if (e.key === '-') calcOp('-');
+    else if (e.key === '*') calcOp('*');
+    else if (e.key === '/') { e.preventDefault(); calcOp('/'); }
+    else if (e.key === 'Enter' || e.key === '=') calcEq();
+    else if (e.key === 'Escape') closeCalc();
+    else if (e.key === 'Backspace') {
+      if (C.display.length > 1 && !C.waitNext) {
+        C.display = C.display.slice(0, -1) || '0';
+      } else {
+        C.display = '0';
+      }
+      calcRender();
+    }
+  });
   /* HELPERS */
   function tod() { return new Date().toISOString().split('T')[0]; }
   function fc(n) {
