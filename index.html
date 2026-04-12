@@ -1225,7 +1225,50 @@
         </div>
       </div>`;
   }
-
+  async function showDrillDate(tanggal) {
+    const panel = document.getElementById('drill-panel');
+    const title = document.getElementById('drill-title');
+    const content = document.getElementById('drill-content');
+    panel.classList.add('show');
+    
+    // Format tanggal jadi lebih readable: "2026-04-01" → "1 April 2026"
+    const d = new Date(tanggal);
+    const tglFmt = d.getDate() + ' ' + MN[d.getMonth()] + ' ' + d.getFullYear();
+    title.textContent = 'Transaksi ' + tglFmt;
+    content.innerHTML = '<div class="d-flex justify-content-center py-3"><div class="spinner-border spinner-border-sm"></div></div>';
+    
+    const txsRaw = await gs('getTransactions', { bulan: S.m, tahun: S.y });
+    const txs = toArr(txsRaw).filter(t => t.tanggal === tanggal);
+    
+    if (!txs.length) {
+      content.innerHTML = '<div class="text-center py-3 text-muted"><i class="fa fa-inbox d-block mb-2" style="font-size:20px;opacity:.3"></i><small>Tidak ada transaksi</small></div>';
+      return;
+    }
+    
+    const totalPemasukan   = txs.filter(t => t.tipe === 'pemasukan').reduce((s,t) => s+t.jumlah, 0);
+    const totalPengeluaran = txs.filter(t => t.tipe === 'pengeluaran').reduce((s,t) => s+t.jumlah, 0);
+    const totalTransfer    = txs.filter(t => t.tipe === 'transfer').reduce((s,t) => s+t.jumlah, 0);
+    
+    content.innerHTML = `
+      <div class="d-flex gap-2 mb-3 flex-wrap">
+        ${totalPemasukan > 0 ? `<div class="rounded-3 px-3 py-2 flex-fill text-center" style="background:var(--ft-gbg)">
+          <div style="font-size:10px;opacity:.5;font-weight:600;text-transform:uppercase;margin-bottom:2px">Pemasukan</div>
+          <div class="mono fw-bold" style="font-size:13px;color:var(--ft-green)">${fc(totalPemasukan)}</div>
+        </div>` : ''}
+        ${totalPengeluaran > 0 ? `<div class="rounded-3 px-3 py-2 flex-fill text-center" style="background:var(--ft-rbg)">
+          <div style="font-size:10px;opacity:.5;font-weight:600;text-transform:uppercase;margin-bottom:2px">Pengeluaran</div>
+          <div class="mono fw-bold" style="font-size:13px;color:var(--ft-red)">${fc(totalPengeluaran)}</div>
+        </div>` : ''}
+        ${totalTransfer > 0 ? `<div class="rounded-3 px-3 py-2 flex-fill text-center" style="background:var(--ft-bbg)">
+          <div style="font-size:10px;opacity:.5;font-weight:600;text-transform:uppercase;margin-bottom:2px">Transfer</div>
+          <div class="mono fw-bold" style="font-size:13px;color:var(--ft-blue)">${fc(totalTransfer)}</div>
+        </div>` : ''}
+      </div>
+      <div class="d-flex flex-column gap-1">
+        ${txs.map(t => txHtml(t, true)).join('')}
+      </div>
+    `;
+  }
   function renderDashAlerts(debtSum) {
     const ba = document.getElementById('budget-alerts');
     const rel = S.budgets.filter(b=>b.bulan===S.m&&b.tahun===S.y);
@@ -1303,17 +1346,50 @@
     const canvas = document.getElementById('ch-trend');
     if (!canvas) return;
     if (CH.trend) CH.trend.destroy();
-    if (!byH || !byH.length) { canvas.parentElement.innerHTML = '<div class="text-center py-4 text-muted"><i class="fa fa-chart-bar d-block mb-2" style="font-size:24px;opacity:.2"></i><small>Belum ada data</small></div>'; return; }
+    if (!byH || !byH.length) {
+      canvas.parentElement.innerHTML = '<div class="text-center py-4 text-muted"><i class="fa fa-chart-bar d-block mb-2" style="font-size:24px;opacity:.2"></i><small>Belum ada data</small></div>';
+      return;
+    }
     CH.trend = new Chart(canvas.getContext('2d'), {
       type: 'bar',
-      data: { labels: byH.map(d=>d.tanggal.slice(8)), datasets:[
-        { label:'Pemasukan', data:byH.map(d=>d.pemasukan), backgroundColor:'rgba(77,255,176,.15)', borderColor:'#4dffb0', borderWidth:1, borderRadius:3 },
-        { label:'Pengeluaran', data:byH.map(d=>d.pengeluaran), backgroundColor:'rgba(255,94,94,.13)', borderColor:'#ff5e5e', borderWidth:1, borderRadius:3 }
-      ]},
+      data: {
+        labels: byH.map(d => d.tanggal.slice(8)),
+        datasets: [
+          { label:'Pemasukan',   data:byH.map(d=>d.pemasukan),   backgroundColor:'rgba(77,255,176,.15)', borderColor:'#4dffb0', borderWidth:1, borderRadius:3 },
+          { label:'Pengeluaran', data:byH.map(d=>d.pengeluaran), backgroundColor:'rgba(255,94,94,.13)',  borderColor:'#ff5e5e', borderWidth:1, borderRadius:3 }
+        ]
+      },
       options: {
-        responsive:true, maintainAspectRatio:false,
-        plugins:{ legend:{ labels:{ color:'#888', font:{size:10,family:'DM Sans'}, boxWidth:7, padding:8 } }, tooltip:{ callbacks:{ label:c=>' '+c.dataset.label+': '+fc(c.parsed.y) } } },
-        scales:{ x:{ ticks:{ color:'#444', font:{size:9} }, grid:{ color:'rgba(128,128,128,.07)' } }, y:{ ticks:{ color:'#444', font:{size:9}, callback:v=>fc(v) }, grid:{ color:'rgba(128,128,128,.07)' } } }
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels:{ color:'#888', font:{size:10,family:'DM Sans'}, boxWidth:7, padding:8 } },
+          tooltip: {
+            callbacks: {
+              title: items => {
+                const tgl = byH[items[0].dataIndex]?.tanggal || '';
+                const d   = new Date(tgl);
+                return ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][d.getDay()]
+                      + ', ' + d.getDate() + ' ' + MN[d.getMonth()];
+              },
+              label: c => ' ' + c.dataset.label + ': ' + fc(c.parsed.y)
+            }
+          }
+        },
+        scales: {
+          x: { ticks:{ color:'#444', font:{size:9} }, grid:{ color:'rgba(128,128,128,.07)' } },
+          y: { ticks:{ color:'#444', font:{size:9}, callback: v => fc(v) }, grid:{ color:'rgba(128,128,128,.07)' } }
+        },
+        // Klik bar → drill down per hari
+        onClick: (e, el) => {
+          if (el.length > 0) {
+            const tgl = byH[el[0].index]?.tanggal;
+            if (tgl) showDrillDate(tgl);
+          }
+        },
+        onHover: (e, el) => {
+          e.native.target.style.cursor = el.length ? 'pointer' : 'default';
+        }
       }
     });
   }
@@ -1343,16 +1419,78 @@
   }
 
   /* TRANSAKSI */
-  async function loadTx() {
-    const tipe  = document.getElementById('ft-tipe')?.value || '';
-    const walId = document.getElementById('ft-wal')?.value  || '';
-    const catId = document.getElementById('ft-cat')?.value  || '';
-    const txs = toArr(await gs('getTransactions', {bulan:S.m, tahun:S.y, tipe:tipe||undefined, walletId:walId||undefined}));
-    const el = document.getElementById('tx-list');
-    if (!txs.length) { el.innerHTML = '<div class="text-center py-4 text-muted"><i class="fa fa-inbox d-block mb-2" style="font-size:24px;opacity:.2"></i><small>Tidak ada transaksi</small></div>'; document.getElementById('tx-cnt').textContent=''; return; }
-    const filt = catId ? txs.filter(t=>t.kategori===catId) : txs;
-    document.getElementById('tx-cnt').textContent = filt.length + ' transaksi';
-    el.innerHTML = filt.length ? filt.map(t=>txHtml(t,true)).join('') : '<div class="text-center py-4 text-muted"><i class="fa fa-filter d-block mb-2" style="font-size:24px;opacity:.2"></i><small>Tidak ada hasil</small></div>';
+ async function loadTx() {
+  const tipe  = document.getElementById('ft-tipe')?.value || '';
+  const walId = document.getElementById('ft-wal')?.value  || '';
+  const catId = document.getElementById('ft-cat')?.value  || '';
+  const txs   = toArr(await gs('getTransactions', {bulan:S.m, tahun:S.y, tipe:tipe||undefined, walletId:walId||undefined}));
+  const el    = document.getElementById('tx-list');
+  
+  if (!txs.length) {
+    el.innerHTML = '<div class="text-center py-4 text-muted"><i class="fa fa-inbox d-block mb-2" style="font-size:24px;opacity:.2"></i><small>Tidak ada transaksi</small></div>';
+    document.getElementById('tx-cnt').textContent = '';
+    return;
+  }
+  
+  const filt = catId ? txs.filter(t => t.kategori === catId) : txs;
+  document.getElementById('tx-cnt').textContent = filt.length + ' transaksi';
+  
+  if (!filt.length) {
+    el.innerHTML = '<div class="text-center py-4 text-muted"><i class="fa fa-filter d-block mb-2" style="font-size:24px;opacity:.2"></i><small>Tidak ada hasil</small></div>';
+    return;
+  }
+  
+  // Group by tanggal
+  const byDate = {};
+  filt.forEach(t => {
+    if (!byDate[t.tanggal]) byDate[t.tanggal] = [];
+    byDate[t.tanggal].push(t);
+  });
+  
+  const sorted = Object.keys(byDate).sort((a,b) => b.localeCompare(a));
+  
+  el.innerHTML = sorted.map(tgl => {
+    const list   = byDate[tgl];
+    const inc    = list.filter(t => t.tipe === 'pemasukan').reduce((s,t) => s+t.jumlah, 0);
+    const exp    = list.filter(t => t.tipe === 'pengeluaran').reduce((s,t) => s+t.jumlah, 0);
+    const trn    = list.filter(t => t.tipe === 'transfer').reduce((s,t) => s+t.jumlah, 0);
+    const d      = new Date(tgl);
+    const tglFmt = d.getDate() + ' ' + MN[d.getMonth()];
+    const hariNama = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][d.getDay()];
+    
+    const summary = [
+      inc > 0 ? `<span class="mono" style="color:var(--ft-green);font-size:11px">+${fc(inc)}</span>` : '',
+      exp > 0 ? `<span class="mono" style="color:var(--ft-red);font-size:11px">-${fc(exp)}</span>` : '',
+      trn > 0 ? `<span class="mono" style="color:var(--ft-blue);font-size:11px">${fc(trn)}</span>` : '',
+    ].filter(Boolean).join('<span class="text-muted mx-1" style="font-size:10px">·</span>');
+    
+    return `
+      <div class="mb-3">
+        <!-- Header tanggal -->
+        <div class="d-flex align-items-center justify-content-between px-1 mb-1"
+             style="cursor:pointer" onclick="showDrillDate('${tgl}')">
+          <div class="d-flex align-items-center gap-2">
+            <div class="rounded-3 d-flex flex-column align-items-center justify-content-center"
+                 style="width:36px;height:36px;background:rgba(128,128,128,.1);flex-shrink:0">
+              <span style="font-size:14px;font-weight:700;line-height:1">${d.getDate()}</span>
+              <span style="font-size:9px;opacity:.5;text-transform:uppercase">${MN[d.getMonth()].slice(0,3)}</span>
+            </div>
+            <div>
+              <div style="font-size:12px;font-weight:600">${hariNama}, ${tglFmt}</div>
+              <div style="font-size:10px;opacity:.45">${list.length} transaksi</div>
+            </div>
+          </div>
+          <div class="d-flex flex-column align-items-end gap-1">
+            ${summary}
+          </div>
+        </div>
+        <!-- Daftar transaksi hari itu -->
+        <div class="d-flex flex-column gap-1 ps-1">
+          ${list.map(t => txHtml(t, true)).join('')}
+        </div>
+      </div>
+    `;
+  }).join('<hr style="opacity:.06;margin:4px 0">');
   }
 
   function txHtml(tx, edit=false) {
